@@ -4,7 +4,11 @@ const notFound = (req, res, next) => {
 };
 
 const errorHandler = (err, req, res, next) => {
-  const statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
+  // wrong input, such as a broken id, is not a server error
+  const isBadInput = err.name === "CastError" || err.name === "ValidationError";
+  const statusCode =
+    err.status || (res.statusCode !== 200 ? res.statusCode : isBadInput ? 400 : 500);
+
   res.status(statusCode).json({
     success: false,
     message: err.message || "Internal Server Error",

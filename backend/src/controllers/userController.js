@@ -1,4 +1,5 @@
 const isPhone = require("../utils/checkPhone");
+const isEmail = require("../utils/checkEmail");
 const { checkPassword } = require("../security/passwordHash");
 const User = require("../models/User");
 const { endAllSessions } = require("../security/sessions");
@@ -46,7 +47,7 @@ const updateMyProfile = async (req, res, next) => {
     }
 
     if (emailChanged) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      if (!isEmail(newEmail)) {
         return res.status(400).json({ message: "Email is not valid" });
       }
       if (await User.findByEmail(newEmail)) {
@@ -102,6 +103,11 @@ const banUser = async (req, res, next) => {
       return res.status(400).json({ message: "Admin accounts cannot be banned" });
     }
 
+    // never save a changed account: it would get a new, good seal
+    if (!user.isAccountGenuine()) {
+      return res.status(409).json({ message: "This account was changed outside the app" });
+    }
+
     user.isBanned = true;
     await user.save();
     await endAllSessions(user._id);
@@ -119,6 +125,11 @@ const unbanUser = async (req, res, next) => {
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    // never save a changed account: it would get a new, good seal
+    if (!user.isAccountGenuine()) {
+      return res.status(409).json({ message: "This account was changed outside the app" });
     }
 
     user.isBanned = false;
@@ -150,6 +161,11 @@ const applyReferralCode = async (req, res) => {
 
     if (referrer._id.toString() === user._id.toString()) {
         return res.status(400).json({ message: "Cannot use your own code" });
+    }
+
+    // never add to a wallet that someone changed in the database
+    if (!(await User.isRowGenuine(user._id)) || !(await User.isRowGenuine(referrer._id))) {
+        return res.status(409).json({ message: "Wallet data was changed outside the app" });
     }
 
     // Give 5% to referred user

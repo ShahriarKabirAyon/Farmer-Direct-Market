@@ -1,6 +1,7 @@
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
+const User = require("../models/User");
 const OrderStatusTracker = require("../models/OrderStatusTracker");
 const checkText = require("../utils/checkText");
 
@@ -11,6 +12,13 @@ const allowedDeliverySlots = [
   "05:00 PM - 08:00 PM",
   "08:00 PM - 11:00 PM",
 ];
+
+// Adds dataChanged: true to every order whose seal is wrong
+const markChanged = async (orders, rows) => {
+  const changed = await Order.findChangedRows(orders.map((order) => order._id));
+  if (changed.size > 0) console.error("⚠️ Orders changed outside the app:", [...changed].join(", "));
+  return rows.map((row) => ({ ...row, dataChanged: changed.has(String(row.orderId || row._id)) }));
+};
 
 const checkout = async (req, res, next) => {
   try {
@@ -31,6 +39,10 @@ const checkout = async (req, res, next) => {
 
     if (!cart || cart.items.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
+    }
+
+    if (req.user.walletDiscount > 0 && !(await User.isRowGenuine(req.user._id))) {
+      return res.status(409).json({ message: "Wallet data was changed outside the app" });
     }
 
     let totalAmount = 0;
@@ -102,7 +114,7 @@ const getMyOrders = async (req, res, next) => {
       .populate("items.product", "name category")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(orders);
+    res.status(200).json(await markChanged(orders, orders.map((order) => order.toJSON())));
   } catch (error) {
     next(error);
   }
@@ -135,7 +147,7 @@ const getSellerDeliverySlots = async (req, res, next) => {
       });
     });
 
-    res.status(200).json(deliveryList);
+    res.status(200).json(await markChanged(orders, deliveryList));
   } catch (error) {
     next(error);
   }
@@ -168,7 +180,7 @@ const getAdminDeliverySlots = async (req, res, next) => {
       });
     });
 
-    res.status(200).json(deliveryList);
+    res.status(200).json(await markChanged(orders, deliveryList));
   } catch (error) {
     next(error);
   }

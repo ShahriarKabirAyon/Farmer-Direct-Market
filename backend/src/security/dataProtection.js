@@ -3,7 +3,7 @@
 const rsa = require("./rsa");
 const ecc = require("./ecc");
 const { createHmac, verifyHmac } = require("./hmac");
-const { getActiveKey, getKey } = require("./keyManager");
+const { getActiveKey, getKeyVersions, getKey } = require("./keyManager");
 
 const algorithms = { RSA: rsa, ECC: ecc };
 
@@ -82,12 +82,17 @@ const checkSeal = (text, saved) => {
 
 // Every encryption of an email looks different, so we cannot search for it.
 // This gives the same secret fingerprint for the same email every time.
-const makeEmailLookup = (email) =>
-  createHmac("email:" + String(email).trim().toLowerCase(), getActiveKey("lookup").privateKey);
+// The list has one fingerprint per version of the lookup key, the newest first,
+// so a row is found before, during and after a rotation of this key.
+const listLookups = (text) =>
+  getKeyVersions("lookup").map((key) => createHmac(text, key.privateKey));
+
+const listEmailLookups = (email) => listLookups("email:" + String(email).trim().toLowerCase());
+const makeEmailLookup = (email) => listEmailLookups(email)[0];
 
 // The same idea for a gift card code
-const makeCodeLookup = (code) =>
-  createHmac("gift-code:" + String(code).trim().toUpperCase(), getActiveKey("lookup").privateKey);
+const listCodeLookups = (code) => listLookups("gift-code:" + String(code).trim().toUpperCase());
+const makeCodeLookup = (code) => listCodeLookups(code)[0];
 
 module.exports = {
   isProtected,
@@ -96,6 +101,8 @@ module.exports = {
   readProtected,
   makeSeal,
   checkSeal,
+  listEmailLookups,
   makeEmailLookup,
+  listCodeLookups,
   makeCodeLookup,
 };

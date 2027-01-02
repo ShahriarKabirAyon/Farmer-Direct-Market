@@ -15,7 +15,7 @@ const OrderStatus = () => {
       setStatus(res.data);
     } catch (err) {
       console.error(err);
-      setError("Order not found");
+      setError(err.response?.data?.message || "Order not found");
       setStatus(null);
     }
   };

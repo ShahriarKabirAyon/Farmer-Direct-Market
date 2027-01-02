@@ -5,7 +5,7 @@ const JOBS = {
   user: "Name, email and phone of users",
   content: "Posts, chats, reviews, addresses and gift cards",
   mac: "Seals that show if data was changed",
-  lookup: "Finding a user by email at login",
+  lookup: "Finding a user by email and a gift card by code",
 };
 
 const AdminKeys = () => {
@@ -79,18 +79,14 @@ const AdminKeys = () => {
                 <td>{key.algorithm}</td>
                 <td>{key.version}</td>
                 <td>
-                  {key.canRotate ? (
-                    <button
-                      type="button"
-                      className="primary-btn"
-                      disabled={rotating !== ""}
-                      onClick={() => handleRotate(key.purpose)}
-                    >
-                      {rotating === key.purpose ? "Rotating..." : "Rotate"}
-                    </button>
-                  ) : (
-                    "Fixed"
-                  )}
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    disabled={rotating !== ""}
+                    onClick={() => handleRotate(key.purpose)}
+                  >
+                    {rotating === key.purpose ? "Rotating..." : "Rotate"}
+                  </button>
                 </td>
               </tr>
             ))}

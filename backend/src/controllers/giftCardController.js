@@ -5,6 +5,7 @@ const checkText = require("../utils/checkText");
 const MIN_AMOUNT = 5;
 const MAX_AMOUNT = 200;
 const MAX_ACTIVE_GIFT_CARDS = 5;
+const CHANGED_MESSAGE = "This gift card was changed outside the app and cannot be used.";
 
 const generateGiftCardCode = () => {
   const randomPart = randomBytes(5).toString("hex").toUpperCase(); // cannot be guessed
@@ -44,7 +45,7 @@ const createGiftCard = async (req, res) => {
 
     const giftAmount = Number(amount);
 
-    if (giftAmount < MIN_AMOUNT) {
+    if (!(giftAmount >= MIN_AMOUNT)) {
       return res.status(400).json({
         message: `Gift card amount must be at least $${MIN_AMOUNT}.`,
       });
@@ -98,7 +99,10 @@ const getMyGiftCards = async (req, res) => {
       createdAt: -1,
     });
 
-    res.status(200).json(giftCards);
+    const changed = await GiftCard.findChangedRows(giftCards.map((card) => card._id));
+    res.status(200).json(
+      giftCards.map((card) => ({ ...card.toJSON(), dataChanged: changed.has(String(card._id)) }))
+    );
   } catch (error) {
     res.status(500).json({
       message: "Failed to fetch gift cards.",
@@ -116,6 +120,10 @@ const validateGiftCard = async (req, res) => {
         valid: false,
         message: "Gift card not found.",
       });
+    }
+
+    if (!(await GiftCard.isRowGenuine(giftCard._id))) {
+      return res.status(409).json({ valid: false, message: CHANGED_MESSAGE });
     }
 
     if (giftCard.status !== "active") {
@@ -162,7 +170,7 @@ const redeemGiftCard = async (req, res) => {
 
     const redeemAmount = Number(amount);
 
-    if (redeemAmount <= 0) {
+    if (!(redeemAmount > 0)) {
       return res.status(400).json({
         message: "Redeem amount must be greater than 0.",
       });
@@ -174,6 +182,10 @@ const redeemGiftCard = async (req, res) => {
       return res.status(404).json({
         message: "Gift card not found.",
       });
+    }
+
+    if (!(await GiftCard.isRowGenuine(giftCard._id))) {
+      return res.status(409).json({ message: CHANGED_MESSAGE });
     }
 
     if (giftCard.status !== "active") {
@@ -220,6 +232,10 @@ const disableGiftCard = async (req, res) => {
       return res.status(404).json({
         message: "Gift card not found.",
       });
+    }
+
+    if (!(await GiftCard.isRowGenuine(giftCard._id))) {
+      return res.status(409).json({ message: CHANGED_MESSAGE });
     }
 
     if (giftCard.status !== "active") {

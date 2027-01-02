@@ -293,6 +293,9 @@ const GiftCard = () => {
                   {giftCard.code}
                 </h3>
 
+                {giftCard.dataChanged && (
+                  <p style={{ color: "#c62828", fontWeight: "bold" }}>⚠ [data was changed]</p>
+                )}
                 <p>
                   <strong>Recipient:</strong> {giftCard.recipientName}
                 </p>

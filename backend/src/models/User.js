@@ -6,7 +6,9 @@ const {
   makeSeal,
   checkSeal,
   makeEmailLookup,
+  listEmailLookups,
 } = require("../security/dataProtection");
+const addRowSeal = require("../security/rowSeal");
 
 // A text field that is encrypted when it is set and decrypted when it is read.
 // The rest of the app can keep using user.name and user.email as before.
@@ -75,6 +77,7 @@ const userSchema = new Schema(
         delete result.password;
         delete result.emailLookup;
         delete result.accountSeal;
+        delete result.walletSeal;
         delete result.twoStepSecret;
         delete result.lastCodeStep;
         return result;
@@ -107,13 +110,27 @@ userSchema.pre("save", function () {
   }
 });
 
+// The discount works like money, so it has its own seal
+addRowSeal(userSchema, {
+  sealField: "walletSeal",
+  fields: ["walletDiscount", "usedReferral", "hasReferred"],
+  textOf: (user) =>
+    [
+      "wallet",
+      user._id,
+      user.walletDiscount ?? 0,
+      Boolean(user.usedReferral),
+      Boolean(user.hasReferred),
+    ].join("|"),
+});
+
 // false when someone changed the password or role directly in the database
 userSchema.methods.isAccountGenuine = function () {
   return checkSeal(accountText(this), this.accountSeal);
 };
 
 userSchema.statics.findByEmail = function (email) {
-  return this.findOne({ emailLookup: makeEmailLookup(email) });
+  return this.findOne({ emailLookup: { $in: listEmailLookups(email) } });
 };
 
 const User = model("User", userSchema);

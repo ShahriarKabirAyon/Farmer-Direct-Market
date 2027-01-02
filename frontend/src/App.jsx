@@ -86,8 +86,22 @@ function App() {
             </PrivateRoute>
           }
         />
-        <Route path="/compare" element={<Compare />} />
-        <Route path="/track-order" element={<OrderStatus />} />
+        <Route
+          path="/compare"
+          element={
+            <PrivateRoute role="customer">
+              <Compare />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/track-order"
+          element={
+            <PrivateRoute allowedRoles={["customer", "admin"]}>
+              <OrderStatus />
+            </PrivateRoute>
+          }
+        />
         <Route
           path="/admin/delivery-slots"
           element={

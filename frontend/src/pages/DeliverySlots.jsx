@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import API from "../services/api";
 
+const STATUSES = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+
 const DeliverySlots = ({ role }) => {
   const [deliveries, setDeliveries] = useState([]);
   const [message, setMessage] = useState("");
@@ -22,6 +24,16 @@ const DeliverySlots = ({ role }) => {
       setMessage("Failed to load delivery slot information.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Only the admin sees the menu, and the server checks the role again
+  const changeStatus = async (orderId, status) => {
+    try {
+      await API.post("/order-status/update", { orderId, status });
+      await fetchDeliveries();
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Failed to update the status.");
     }
   };
 
@@ -74,7 +86,24 @@ const DeliverySlots = ({ role }) => {
                   )}
                   <td style={tdStyle}>{item.customerName}</td>
                   <td style={tdStyle}>{item.shippingAddress}</td>
-                  <td style={tdStyle}>{item.status}</td>
+                  <td style={tdStyle}>
+                    {item.dataChanged ? (
+                      <strong style={{ color: "#c62828" }}>⚠ [data was changed]</strong>
+                    ) : role === "admin" ? (
+                      <select
+                        className="form-select"
+                        aria-label="Order status"
+                        value={item.status}
+                        onChange={(e) => changeStatus(item.orderId, e.target.value)}
+                      >
+                        {STATUSES.map((status) => (
+                          <option key={status}>{status}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      item.status
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

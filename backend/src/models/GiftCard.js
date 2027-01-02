@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const encryptedField = require("../security/encryptedField");
-const { makeCodeLookup } = require("../security/dataProtection");
+const addRowSeal = require("../security/rowSeal");
+const { makeCodeLookup, listCodeLookups } = require("../security/dataProtection");
 
 const placeOf = (field) => (giftCard) => `GiftCard:${giftCard._id}:${field}`;
 
@@ -52,6 +53,7 @@ const giftCardSchema = new mongoose.Schema(
       virtuals: false,
       transform: (doc, result) => {
         delete result.codeLookup; // never leaves the server
+        delete result.rowSeal;
         return result;
       },
     },
@@ -62,8 +64,15 @@ giftCardSchema.pre("save", function () {
   if (this.isModified("code")) this.codeLookup = makeCodeLookup(this.code);
 });
 
+addRowSeal(giftCardSchema, {
+  sealField: "rowSeal",
+  fields: ["customer", "amount", "balance", "status"],
+  textOf: (card) =>
+    ["giftcard", card._id, card.customer, card.amount, card.balance, card.status].join("|"),
+});
+
 giftCardSchema.statics.findByCode = function (code) {
-  return this.findOne({ codeLookup: makeCodeLookup(code) });
+  return this.findOne({ codeLookup: { $in: listCodeLookups(code) } });
 };
 
 module.exports = mongoose.model("GiftCard", giftCardSchema);

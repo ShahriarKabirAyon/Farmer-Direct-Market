@@ -6,12 +6,12 @@ const {
   getSingleChat,
 } = require("../controllers/chatController");
 
-const { isLoggedIn } = require("../middlewares/authMiddleware");
+const { isLoggedIn, authorizeRoles } = require("../middlewares/authMiddleware");
 
 const router = express.Router();
 
-router.post("/send", isLoggedIn, sendMessage);
-router.post("/:chatId/reply", isLoggedIn, replyMessage);
+router.post("/send", isLoggedIn, authorizeRoles("customer"), sendMessage);
+router.post("/:chatId/reply", isLoggedIn, authorizeRoles("seller"), replyMessage);
 router.get("/my-chats", isLoggedIn, getMyChats);
 router.get("/:chatId", isLoggedIn, getSingleChat);
 

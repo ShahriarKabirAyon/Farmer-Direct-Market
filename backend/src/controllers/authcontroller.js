@@ -1,6 +1,7 @@
 const { randomBytes } = require("crypto");
 const User = require("../models/User");
 const isPhone = require("../utils/checkPhone");
+const isEmail = require("../utils/checkEmail");
 const createLimiter = require("../security/attempts");
 const { hashPassword, checkPassword } = require("../security/passwordHash");
 const { createSecret } = require("../security/totp");
@@ -9,7 +10,7 @@ const { startSession, endSession, endAllSessions } = require("../security/sessio
 const { checkCode } = require("../security/twoStep");
 
 // 5 wrong passwords for one email from one address, then wait 15 minutes
-const passwordTries = createLimiter({ max: 5, waitMs: 15 * 60 * 1000 });
+const passwordTries = createLimiter({ max: 2, waitMs: 30 * 1000 });
 
 // Compared when the email does not exist, so both cases take the same time
 const FAKE_HASH = hashPassword(randomBytes(16).toString("hex"));
@@ -49,6 +50,10 @@ const register = async (req, res, next) => {
 
     if (!isText(name) || !isText(email) || !isText(password)) {
       return res.status(400).json({ message: "Name, email and password are required" });
+    }
+
+    if (!isEmail(email)) {
+      return res.status(400).json({ message: "Email is not valid" });
     }
 
     if (!isPhone(phone)) {

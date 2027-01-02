@@ -10,11 +10,9 @@ const PURPOSES = {
   user: "RSA", // name, email and other user information
   content: "ECC", // posts, addresses, chats
   mac: "HMAC", // the seal on encrypted data
-  lookup: "HMAC", // finding a user by email without decrypting everyone
+  lookup: "HMAC", // finding a user or gift card without decrypting everything
 };
 
-// The lookup key stays the same, or saved emails could not be found any more
-const ROTATABLE = ["user", "content", "mac"];
 
 let masterKey = null; // from .env, never saved in the database
 let keys = []; // opened keys, kept only in memory
@@ -115,6 +113,10 @@ const getActiveKey = (purpose) => {
   return matching.reduce((a, b) => (b.version > a.version ? b : a));
 };
 
+// All versions of one key, the newest first
+const getKeyVersions = (purpose) =>
+  keys.filter((key) => key.purpose === purpose).sort((a, b) => b.version - a.version);
+
 // Old versions are still needed to open old data
 const getKey = (purpose, version) => {
   const key = keys.find((k) => k.purpose === purpose && k.version === version);
@@ -139,14 +141,14 @@ const getPublicKeys = () =>
 const getKeyList = () =>
   Object.keys(PURPOSES).map((purpose) => {
     const { version, algorithm } = getActiveKey(purpose);
-    return { purpose, algorithm, version, canRotate: ROTATABLE.includes(purpose) };
+    return { purpose, algorithm, version };
   });
 
 // ---------- 6. Rotation ----------
 
 const rotateKey = async (purpose) => {
-  if (!ROTATABLE.includes(purpose)) {
-    throw new Error("This key cannot be rotated");
+  if (!Object.hasOwn(PURPOSES, purpose)) {
+    throw new Error("There is no key with this name");
   }
 
   const newVersion = getActiveKey(purpose).version + 1;
@@ -154,4 +156,12 @@ const rotateKey = async (purpose) => {
   return newVersion;
 };
 
-module.exports = { initKeys, getActiveKey, getKey, getPublicKeys, getKeyList, rotateKey };
+module.exports = {
+  initKeys,
+  getActiveKey,
+  getKeyVersions,
+  getKey,
+  getPublicKeys,
+  getKeyList,
+  rotateKey,
+};

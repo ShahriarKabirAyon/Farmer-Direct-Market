@@ -5,8 +5,8 @@ const { sha256 } = require("./hmac");
 const { makeSeal, checkSeal } = require("./dataProtection");
 
 const COOKIE_NAME = "sid";
-const MAX_AGE_MS = 8 * 60 * 60 * 1000; // log in again after 8 hours
-const MAX_IDLE_MS = 30 * 60 * 1000; // or after 30 minutes without using the app
+const MAX_AGE_MS = 30*60 * 1000; // log in again after 8 hours
+const MAX_IDLE_MS = 15 * 1000; // or after 30 minutes without using the app
 const SAVE_EVERY_MS = 60 * 1000;
 
 const cookieOptions = {

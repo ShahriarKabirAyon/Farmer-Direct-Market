@@ -11,7 +11,6 @@ const AdminSellerApproval = () => {
   const fetchPendingSellers = async () => {
     try {
       setLoadingSellers(true);
-      setMessage("");
 
       const res = await API.get("/sellers/pending");
       setSellers(res.data);
@@ -25,7 +24,6 @@ const AdminSellerApproval = () => {
   const fetchUsers = async () => {
     try {
       setLoadingUsers(true);
-      setMessage("");
 
       const res = await API.get("/users");
       setUsers(res.data);

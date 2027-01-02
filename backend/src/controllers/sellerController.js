@@ -26,6 +26,11 @@ const verifySeller = async (req, res, next) => {
       return res.status(400).json({ message: "User is not a seller" });
     }
 
+    // never save a changed account: it would get a new, good seal
+    if (!seller.isAccountGenuine()) {
+      return res.status(409).json({ message: "This account was changed outside the app" });
+    }
+
     seller.sellerVerified = true;
     await seller.save();
 

@@ -4,7 +4,7 @@ const createLimiter = require("./attempts");
 const { findCodeStep } = require("./totp");
 
 // Stops someone from trying all one million codes
-const codeTries = createLimiter({ max: 5, waitMs: 5 * 60 * 1000 });
+const codeTries = createLimiter({ max: 2, waitMs: 30 * 1000 });
 
 // Returns an error message, or null when the code is right
 const checkCode = async (user, code) => {

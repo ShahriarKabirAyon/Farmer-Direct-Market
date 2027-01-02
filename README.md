@@ -5,11 +5,11 @@ An online marketplace where farmers sell directly to customers. Made for the CSE
 ## Security features
 
 - RSA-2048 for user information, ECC (EC-ElGamal on secp256k1) for posts and other text
-- SHA-256 and HMAC to detect changed data
+- SHA-256 and HMAC to detect changed data, also changed order totals, gift card balances and discounts
 - Passwords hashed with PBKDF2-HMAC-SHA256 and a random salt
 - RSA, ECC, SHA-256, HMAC, PBKDF2 and TOTP are written from scratch in `backend/src/security`
 - Two-step login for every user, with an authenticator app
-- Key management with encrypted private keys and key rotation
+- Key management with encrypted private keys. All four keys can be rotated by the admin
 - Separate rights for admin, seller and customer
 - Sessions in HttpOnly cookies, stored only as hashes
 
@@ -41,6 +41,16 @@ An online marketplace where farmers sell directly to customers. Made for the CSE
 
 The master key is saved in `backend/.env`. Keep a private backup. Without it the encrypted data cannot be opened. Never upload this file.
 
+## Updating from an older version
+
+Keep your old `backend/.env`, because it has your master key. Then run this once in the `backend` folder, with the server stopped:
+
+```
+node src/security/sealOldData.js
+```
+
+It adds the new seals to old orders, gift cards and wallets. A new database does not need this step.
+
 ## Run
 
 Use two terminals.
@@ -64,12 +74,8 @@ The registration page creates customers and sellers only. A seller needs approva
 Run these in the `backend` folder:
 
 ```
-node src/security/rsaTest.js
-node src/security/eccTest.js
-node src/security/hmacTest.js
-node src/security/passwordTest.js
-node src/security/totpTest.js
-node src/security/checkDatabase.js
+npm test
+npm run check-db
 ```
 
-The last one checks that all private values in the database are encrypted and unchanged.
+The first one tests RSA, ECC, HMAC, PBKDF2 and TOTP. The second one checks that all private values in the database are encrypted and unchanged.

@@ -90,6 +90,9 @@ const CustomerActivityTabs = () => {
             orders.map((order) => (
               <div key={order._id} style={cardStyle}>
                 <h3 style={{ marginTop: 0 }}>Order #{order._id}</h3>
+                {order.dataChanged && (
+                  <p style={{ color: "#c62828", fontWeight: "bold" }}>⚠ [data was changed]</p>
+                )}
                 <p><strong>Status:</strong> {order.status}</p>
                 <p><strong>Ordered On:</strong> {new Date(order.createdAt).toLocaleString()}</p>
                 <p><strong>Shipping Address:</strong> {order.shippingAddress}</p>

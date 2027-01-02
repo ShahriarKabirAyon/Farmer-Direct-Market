@@ -18,6 +18,7 @@ const createLimiter = ({ max, waitMs }) => {
       if (saved.count >= max) return false;
 
       saved.count++;
+      if (saved.count === max) saved.until = now + waitMs;
       return true;
     },
 

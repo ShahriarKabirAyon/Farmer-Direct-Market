@@ -2,7 +2,10 @@
 // Run: node src/security/totpTest.js
 const { createSecret, codeForStep, currentStep, findCodeStep } = require("./totp");
 
-const check = (name, ok) => console.log(ok ? "PASS" : "FAIL", "-", name);
+const check = (name, passed) => {
+  console.log(passed ? "PASS" : "FAIL", "-", name);
+  if (!passed) process.exitCode = 1;
+};
 
 const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // "12345678901234567890"
 const examples = [

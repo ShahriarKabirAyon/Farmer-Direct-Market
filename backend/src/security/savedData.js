@@ -7,7 +7,15 @@ const Chat = require("../models/Chat");
 const Review = require("../models/Review");
 const GiftCard = require("../models/GiftCard");
 const { getActiveKey } = require("./keyManager");
-const { isProtected, protect, unprotect, makeSeal, checkSeal } = require("./dataProtection");
+const {
+  isProtected,
+  protect,
+  unprotect,
+  makeSeal,
+  checkSeal,
+  listEmailLookups,
+  listCodeLookups,
+} = require("./dataProtection");
 
 // Each value: its path in the row, the saved text, and the place used in its seal.
 // The places must be the same as in the models.
@@ -69,6 +77,19 @@ const tables = [
   },
 ];
 
+// Rows with readable values that have a seal (order total, gift card balance, wallet)
+const sealedModels = [User, Order, GiftCard];
+
+// Secret fingerprints that are used to find a row
+const lookups = [
+  { model: User, path: "emailLookup", from: "email", list: listEmailLookups },
+  { model: GiftCard, path: "codeLookup", from: "code", list: listCodeLookups },
+];
+
+// The fingerprints that are allowed for this row, the newest first
+const allowedLookups = ({ model, from, list }, row) =>
+  list(unprotect(row[from], `${model.modelName}:${row._id}:${from}`));
+
 // Changes one value, but only if nobody else changed it in the meantime
 const replaceValue = async (model, row, path, oldValue, newValue) => {
   const result = await model.collection.updateOne(
@@ -125,6 +146,36 @@ const reEncryptAll = async () => {
     }
   }
 
+  // the seals on orders, gift cards and wallets too
+  for (const model of sealedModels) {
+    const { sealField, textOf, isGood } = model.getRowSeal();
+    for await (const row of model.collection.find()) {
+      if (!isGood(row)) {
+        result.skipped++;
+      } else if (Number(row[sealField].split(":")[0]) !== getActiveKey("mac").version) {
+        const seal = makeSeal(textOf(row));
+        result.updated += await replaceValue(model, row, sealField, row[sealField], seal);
+      }
+    }
+  }
+
+  // new fingerprints after a rotation of the lookup key
+  for (const lookup of lookups) {
+    for await (const row of lookup.model.collection.find()) {
+      const old = row[lookup.path];
+      try {
+        const allowed = allowedLookups(lookup, row);
+        if (!allowed.includes(old)) throw new Error(`${row._id} ${lookup.path} was changed`);
+        if (old !== allowed[0]) {
+          result.updated += await replaceValue(lookup.model, row, lookup.path, old, allowed[0]);
+        }
+      } catch (error) {
+        console.error("⚠️ Fingerprint not updated:", error.message);
+        result.skipped++;
+      }
+    }
+  }
+
   return result;
 };
 
@@ -145,6 +196,28 @@ const encryptPlainData = async () => {
           const locked = lockAgain(saved, purpose, place);
           result.encrypted += await replaceValue(model, row, path, saved, locked);
         }
+      }
+    }
+  }
+
+  return result;
+};
+
+// Only for rows from before these seals were added. A row with a wrong seal is not touched.
+const sealOldRows = async () => {
+  const result = { sealed: 0, alreadySealed: 0 };
+
+  for (const model of sealedModels) {
+    const { sealField, textOf } = model.getRowSeal();
+    for await (const row of model.collection.find()) {
+      if (row[sealField]) {
+        result.alreadySealed++;
+      } else {
+        await model.collection.updateOne(
+          { _id: row._id },
+          { $set: { [sealField]: makeSeal(textOf(row)) } }
+        );
+        result.sealed++;
       }
     }
   }
@@ -173,6 +246,23 @@ const checkEverything = async () => {
       if (model === User && !checkSeal(User.accountText(row), row.accountSeal)) {
         line.problems.push(`${row._id}: password, role or ban status was changed outside the app`);
       }
+      if (sealedModels.includes(model) && !model.getRowSeal().isGood(row)) {
+        line.problems.push(
+          row[model.getRowSeal().sealField]
+            ? `${row._id}: money, status or owner was changed outside the app`
+            : `${row._id}: has no ${model.getRowSeal().sealField} (old row? run sealOldData.js once)`
+        );
+      }
+      const lookup = lookups.find((item) => item.model === model);
+      if (lookup) {
+        try {
+          if (!allowedLookups(lookup, row).includes(row[lookup.path])) {
+            line.problems.push(`${row._id} ${lookup.path}: was changed outside the app`);
+          }
+        } catch {
+          // the damaged value is already in the list
+        }
+      }
     }
     report.push(line);
   }
@@ -180,4 +270,4 @@ const checkEverything = async () => {
   return report;
 };
 
-module.exports = { reEncryptAll, encryptPlainData, checkEverything };
+module.exports = { reEncryptAll, encryptPlainData, sealOldRows, checkEverything };
